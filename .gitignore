@@ -1,0 +1,20 @@
+sketch/
+
+# Local build/runtime artifacts
+*.exe
+*.dll
+*.log
+*.out
+*.err
+__pycache__/
+*.py[cod]
+
+# Local reference/archive files
+*.pdf
+*.rar
+*.zip
+
+# Database/runtime scratch files
+*.db
+*.sqlite
+*.sqlite3

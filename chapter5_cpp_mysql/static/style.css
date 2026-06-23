@@ -1,0 +1,270 @@
+/* 全局盒模型，避免 padding/border 撑大元素宽度。 */
+* {
+  /* 默认情况下 width 只包含内容宽度。
+     border-box 表示 width 会包含 content + padding + border，更容易控制布局。 */
+  box-sizing: border-box;
+}
+
+/* 页面整体字体、背景色和基础文字颜色。 */
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+  color: #18202f;
+  background: #f5f7fb;
+}
+
+/* 顶部标题栏。 */
+header {
+  /* flex 布局让标题和右侧状态文字在一行两端排列。 */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 24px;
+  color: #fff;
+  background: #18324a;
+  border-bottom: 4px solid #2c8a7a;
+}
+
+/* 页面主标题。 */
+h1 {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: 0;
+}
+
+/* 标题栏右侧状态文字。 */
+.status {
+  color: #cfe3ee;
+  font-size: 14px;
+}
+
+/* 主体区域：左侧 SQL 工作区 + 右侧 schema 面板。 */
+main {
+  /* grid 布局把页面分成两列。
+     左侧 minmax(0, 1fr) 表示占据剩余宽度；
+     右侧固定 380px，用来展示 schema。 */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 16px;
+  padding: 16px;
+}
+
+/* 通用面板外观。 */
+.pane {
+  /* 左右两个区域都用 pane，所以公共边框和背景抽到这里。 */
+  border: 1px solid #d9e1ea;
+  border-radius: 8px;
+  background: #fff;
+}
+
+/* 左侧 SQL 工作区内边距。 */
+.workspace {
+  padding: 16px;
+}
+
+/* 右侧表结构面板，内容多时允许滚动。 */
+.schema {
+  /* 100vh 是浏览器可视区域高度。
+     减去顶部 header 和外边距后，schema 区域过长时自己滚动。 */
+  max-height: calc(100vh - 92px);
+  overflow: auto;
+  padding: 16px;
+}
+
+/* 小标题栏，例如“SQL 编辑区 / 准备就绪”。 */
+.bar {
+  /* 左右两端对齐：左边显示区域名称，右边显示运行状态。 */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  color: #5f6e7e;
+  font-size: 14px;
+}
+
+/* SQL 输入框。 */
+textarea {
+  /* 宽度占满左侧工作区。 */
+  width: 100%;
+
+  /* 给 SQL 编辑区一个基础高度，用户也可以拖动调整。 */
+  min-height: 220px;
+  resize: vertical;
+
+  /* 边框、圆角、内边距控制输入框外观。 */
+  border: 1px solid #bcc9d8;
+  border-radius: 6px;
+  padding: 12px;
+
+  /* SQL 更适合用等宽字体，便于对齐关键字和缩进。 */
+  font: 15px/1.55 Consolas, "Courier New", monospace;
+  color: #111827;
+  background: #fbfdff;
+}
+
+/* 输入框聚焦时的边框提示。 */
+textarea:focus {
+  /* outline 是输入框外侧的高亮线，帮助用户知道当前正在编辑哪里。 */
+  outline: 2px solid #5fa8d3;
+  border-color: #5fa8d3;
+}
+
+/* 按钮区域和示例 SQL 区域的布局。 */
+.actions,
+.examples {
+  /* flex-wrap 允许按钮在窄屏下自动换行，避免挤出屏幕。 */
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* 主按钮样式。 */
+button {
+  /* 去掉浏览器默认边框，使用自定义背景色。 */
+  border: 0;
+  border-radius: 6px;
+  padding: 9px 13px;
+  color: #fff;
+  background: #2364aa;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+/* 鼠标悬停时加深颜色。 */
+button:hover {
+  background: #1d548f;
+}
+
+/* 次要按钮和示例按钮使用浅色样式。 */
+button.secondary,
+.examples button {
+  color: #223044;
+  background: #e8eef4;
+}
+
+/* 次要按钮 hover 效果。 */
+button.secondary:hover,
+.examples button:hover {
+  background: #dde7ef;
+}
+
+/* 查询状态提示文本。 */
+.message {
+  /* min-height 预留一行高度。
+     这样没有提示文字时，结果区域不会突然上移，页面更稳定。 */
+  min-height: 22px;
+  margin-top: 14px;
+  color: #5f6e7e;
+  font-size: 14px;
+}
+
+/* 错误提示。 */
+.message.error {
+  color: #b3261e;
+}
+
+/* 成功提示。 */
+.message.success {
+  color: #137333;
+}
+
+/* 查询结果区域。 */
+.result {
+  margin-top: 12px;
+}
+
+/* 结果表格外层容器，宽表可以横向滚动。 */
+.table-wrap {
+  /* 如果 SELECT 返回很多列，overflow:auto 会出现横向滚动条。 */
+  width: 100%;
+  overflow: auto;
+  border: 1px solid #d9e1ea;
+  border-radius: 8px;
+}
+
+/* 结果表格。 */
+table {
+  /* border-collapse 把相邻单元格边框合并，表格线更干净。 */
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+/* 表头和单元格公共样式。 */
+th,
+td {
+  /* white-space: nowrap 让单元格内容不自动换行，适合展示数据库表格。 */
+  padding: 9px 11px;
+  border-bottom: 1px solid #e7edf4;
+  text-align: left;
+  white-space: nowrap;
+}
+
+/* 表头固定在表格滚动区域顶部。 */
+th {
+  /* sticky 让表头在表格区域滚动时尽量保持在顶部。 */
+  position: sticky;
+  top: 0;
+  background: #edf5f4;
+  font-weight: 700;
+}
+
+/* 鼠标经过结果行时高亮。 */
+tr:hover td {
+  background: #f8fbfd;
+}
+
+/* 右侧 schema 中每张表用 details 折叠块展示。 */
+details {
+  /* 每张表之间用上边框分隔。 */
+  border-top: 1px solid #e7edf4;
+  padding: 10px 0;
+}
+
+/* 表名。 */
+summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+/* 字段信息。 */
+code {
+  /* code 默认是行内元素，改成 block 后才能按多行显示字段列表。 */
+  display: block;
+  margin-top: 8px;
+  color: #344054;
+
+  /* pre-wrap 保留换行，同时允许长内容必要时换行。 */
+  font: 12px/1.45 Consolas, monospace;
+  white-space: pre-wrap;
+}
+
+/* 弱提示文字。 */
+.muted {
+  color: #64748b;
+}
+
+/* 小屏幕下改成上下布局。 */
+@media (max-width: 920px) {
+  /* 窄屏时标题和状态文字上下排列，避免挤在一行。 */
+  header {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 16px;
+  }
+
+  /* 窄屏时取消左右两列，改成单列上下排列。 */
+  main {
+    grid-template-columns: 1fr;
+    padding: 12px;
+  }
+
+  /* 手机上让 schema 区域自然高度显示，不再限制最大高度。 */
+  .schema {
+    max-height: none;
+  }
+}
