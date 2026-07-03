@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>University SQL 查询系统</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>University SQL 查询系统</h1>
+      <p>浏览器输入 SQL，Flask bridge 层连接本地 SQLite University 数据库。</p>
+    </div>
+    <button id="schemaButton" type="button">刷新表结构</button>
+  </header>
+
+  <main class="layout">
+    <section class="workspace">
+      <div class="editorHeader">
+        <span>SQL 编辑区</span>
+        <span id="statusText">准备就绪</span>
+      </div>
+
+      <textarea id="sqlInput" spellcheck="false">select * from student limit 10;</textarea>
+
+      <div class="actions">
+        <button id="runButton" type="button">执行 SQL</button>
+        <button class="secondary" id="clearButton" type="button">清空结果</button>
+      </div>
+
+      <div class="examples">
+        <button type="button" data-sql="select * from student limit 10;">查看学生</button>
+        <button type="button" data-sql="select name, dept_name, salary from instructor order by salary desc limit 10;">教师薪资</button>
+        <button type="button" data-sql="select dept_name, count(*) as student_count from student group by dept_name order by student_count desc;">院系统计</button>
+        <button type="button" data-sql="delete from student where ID = '00128';">删除示例</button>
+      </div>
+
+      <div id="messageBox" class="messageBox"></div>
+      <div id="resultBox" class="resultBox"></div>
+    </section>
+
+    <aside class="schemaPanel">
+      <h2>数据库表结构</h2>
+      <p>这里显示本地 University SQLite 数据库中的表和建表 SQL。</p>
+      <div id="schemaBox"></div>
+    </aside>
+  </main>
+
+  <script>
+    // 获取页面元素。这里不使用复杂框架，方便直接看懂作业代码。
+    const sqlInput = document.querySelector("#sqlInput");
+    const runButton = document.querySelector("#runButton");
+    const clearButton = document.querySelector("#clearButton");
+    const resultBox = document.querySelector("#resultBox");
+    const messageBox = document.querySelector("#messageBox");
+    const statusText = document.querySelector("#statusText");
+    const schemaButton = document.querySelector("#schemaButton");
+    const schemaBox = document.querySelector("#schemaBox");
+
+    // 把 HTML 特殊字符转义，避免查询结果中的内容破坏页面结构。
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    // 显示提示信息。type 用来控制颜色：info / error / success。
+    function showMessage(text, type = "info") {
+      messageBox.className = `messageBox ${type}`;
+      messageBox.textContent = text;
+    }
+
+    // 把后端返回的二维数组结果渲染成 HTML 表格。
+    function renderTable(result) {
+      if (!result.columns.length) {
+        return "";
+      }
+
+      const headers = result.columns
+        .map(column => `<th>${escapeHtml(column)}</th>`)
+        .join("");
+
+      const rows = result.rows
+        .map(row => {
+          const cells = row.map(cell => `<td>${escapeHtml(cell)}</td>`).join("");
+          return `<tr>${cells}</tr>`;
+        })
+        .join("");
+
+      return `
+        <div class="tableWrap">
+          <table>
+            <thead><tr>${headers}</tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // 调用后端执行 SQL。
+    // confirmed=false 时，如果后端检测到危险 SQL，会先要求用户确认。
+    async function runSql(confirmed = false) {
+      const sql = sqlInput.value.trim();
+      if (!sql) {
+        showMessage("请输入 SQL 后再执行。", "error");
+        return;
+      }
+
+      statusText.textContent = "执行中...";
+      showMessage("正在提交 SQL 到 Flask bridge 层。");
+
+      try {
+        const response = await fetch("/api/query", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({sql, confirmed})
+        });
+
+        const data = await response.json();
+
+        // 如果后端要求确认，前端弹出确认框。
+        if (data.requiresConfirmation) {
+          const ok = confirm(data.message);
+          if (ok) {
+            await runSql(true);
+          } else {
+            statusText.textContent = "已取消";
+            showMessage("用户取消执行，数据库未修改。");
+          }
+          return;
+        }
+
+        if (!data.ok) {
+          statusText.textContent = "执行失败";
+          resultBox.innerHTML = "";
+          showMessage(data.error || "执行失败。", "error");
+          return;
+        }
+
+        const tableHtml = renderTable(data.result);
+        const rowText = data.result.rows.length
+          ? `返回 ${data.result.rows.length} 行`
+          : `影响行数：${data.affectedRows ?? 0}`;
+
+        statusText.textContent = `完成，${data.elapsedMs} ms`;
+        showMessage(`${rowText}，耗时 ${data.elapsedMs} ms。`, "success");
+        resultBox.innerHTML = tableHtml || `<div class="emptyResult">${escapeHtml(rowText)}</div>`;
+      } catch (error) {
+        statusText.textContent = "请求失败";
+        resultBox.innerHTML = "";
+        showMessage(error.message, "error");
+      }
+    }
+
+    // 加载 SQLite 的 schema，便于写 SQL 时参考表名和字段。
+    async function loadSchema() {
+      schemaBox.innerHTML = "<div class='muted'>正在加载表结构...</div>";
+
+      try {
+        const response = await fetch("/api/schema");
+        const data = await response.json();
+
+        if (!data.ok) {
+          schemaBox.innerHTML = `<div class="errorText">${escapeHtml(data.error)}</div>`;
+          return;
+        }
+
+        schemaBox.innerHTML = data.tables.map(table => `
+          <details open>
+            <summary>${escapeHtml(table.name)}</summary>
+            <pre>${escapeHtml(table.sql)}</pre>
+          </details>
+        `).join("");
+      } catch (error) {
+        schemaBox.innerHTML = `<div class="errorText">${escapeHtml(error.message)}</div>`;
+      }
+    }
+
+    // 绑定按钮事件。
+    runButton.addEventListener("click", () => runSql(false));
+    schemaButton.addEventListener("click", loadSchema);
+    clearButton.addEventListener("click", () => {
+      resultBox.innerHTML = "";
+      showMessage("结果已清空。");
+      statusText.textContent = "准备就绪";
+    });
+
+    // 示例 SQL 按钮，点击后把 SQL 放到输入框中。
+    document.querySelectorAll("[data-sql]").forEach(button => {
+      button.addEventListener("click", () => {
+        sqlInput.value = button.dataset.sql;
+        sqlInput.focus();
+      });
+    });
+
+    // Ctrl + Enter 快捷执行，接近 db-book SQL.js 页面的使用习惯。
+    sqlInput.addEventListener("keydown", event => {
+      if (event.ctrlKey && event.key === "Enter") {
+        runSql(false);
+      }
+    });
+
+    loadSchema();
+  </script>
+</body>
+</html>
